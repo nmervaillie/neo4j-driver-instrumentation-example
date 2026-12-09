@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run an example: bin/run-example basic|parent-child|full-stack [--otlp]
+#   --otlp   also export spans to Jaeger (OTLP_ENDPOINT, default http://localhost:4317)
+# Traces are written to <repo>/traces (TRACE_DIR overrides).
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+usage() { echo "usage: $(basename "$0") basic|parent-child|full-stack [--otlp]" >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+case "$1" in
+  basic) class=BasicExample ;;
+  parent-child) class=ParentChildExample ;;
+  full-stack) class=FullStackExample ;;
+  *) usage ;;
+esac
+shift
+if [[ "${1:-}" == "--otlp" ]]; then
+  export OTLP_ENDPOINT="${OTLP_ENDPOINT:-http://localhost:4317}"
+  shift
+fi
+[[ $# -eq 0 ]] || usage
+
+export TRACE_DIR="${TRACE_DIR:-$root/traces}"
+cd "$root"
+exec mvn -q -pl examples -am compile exec:java -Dexec.mainClass="org.neo4j.driver.querytracing.examples.$class"

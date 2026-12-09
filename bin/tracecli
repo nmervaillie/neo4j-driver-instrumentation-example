@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the trace CLI: bin/tracecli slow --top 5 | trace <id> | pool | errors   (--dir <dir|file>, TRACE_DIR)
+# Builds the self-contained CLI jar on first use and whenever instrumentation sources change.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+jar="$(ls "$root"/instrumentation/target/*-cli.jar 2>/dev/null | head -1 || true)"
+
+if [[ -z "$jar" || -n "$(find "$root/instrumentation/src/main" "$root/instrumentation/pom.xml" "$root/pom.xml" -newer "$jar" -print -quit)" ]]; then
+  echo "Building CLI jar..." >&2
+  (cd "$root" && mvn -q -pl instrumentation -am package -DskipTests) >&2
+  jar="$(ls "$root"/instrumentation/target/*-cli.jar | head -1)"
+fi
+
+# Same default trace dir as bin/run-example, wherever this is called from.
+export TRACE_DIR="${TRACE_DIR:-$root/traces}"
+exec java -jar "$jar" "$@"
